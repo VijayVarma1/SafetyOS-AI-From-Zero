@@ -2,3 +2,38 @@
 __pycache__/
 *.pyc
 .idea/
+
+# --- SafetyOS local datasets and confidential documents ---
+data/
+checkpoints/
+
+# --- Model weights and training artifacts ---
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.gguf
+*.bin
+
+# --- Python environments and caches ---
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- Secrets and local configuration ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Logs and generated artifacts ---
+*.log
+logs/
+outputs/
+runs/
+wandb/
