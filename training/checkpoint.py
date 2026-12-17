@@ -1,6 +1,8 @@
+
 import json
 
-from language_model.model import LanguageModel
+from language_model.model import LanguageModel as CausalLanguageModel
+from transformer.model import LanguageModel as TransformerLanguageModel
 
 
 FORMAT = "SAFETYOS-AI-ZERO-2"
@@ -50,7 +52,23 @@ def _restore(flat_values, shape):
 
 
 def model_config(model):
-    return model.configuration()
+    if isinstance(model, TransformerLanguageModel):
+        return {
+            "architecture": "SafetyOSTransformerLanguageModel",
+            "vocabulary_size": model.vocabulary_size,
+            "embedding_size": model.embedding_size,
+            "heads": model.heads,
+            "layers": model.layers,
+            "context_length": model.context_length,
+            "hidden_size": model.hidden_size,
+        }
+
+    if isinstance(model, CausalLanguageModel):
+        return model.configuration()
+
+    raise TypeError(
+        f"Unsupported model type: {type(model).__name__}"
+    )
 
 
 def _parameter_record(parameter):
@@ -85,9 +103,9 @@ def save_model(model, path, training_step=0):
     }
 
     with open(
-        path,
-        "w",
-        encoding="utf-8",
+            path,
+            "w",
+            encoding="utf-8",
     ) as file:
         json.dump(
             artifact,
@@ -98,9 +116,9 @@ def save_model(model, path, training_step=0):
 
 def load_model(path):
     with open(
-        path,
-        "r",
-        encoding="utf-8",
+            path,
+            "r",
+            encoding="utf-8",
     ) as file:
         artifact = json.load(file)
 
@@ -110,15 +128,32 @@ def load_model(path):
         )
 
     config = artifact["architecture"]
+    architecture = config.get("architecture")
 
-    model = LanguageModel(
-        vocabulary_size=config["vocabulary_size"],
-        dimension=config["dimension"],
-        num_heads=config["num_heads"],
-        num_layers=config["num_layers"],
-        context_length=config["context_length"],
-        mlp_dimension=config["mlp_dimension"],
-    )
+    if architecture == "SafetyOSTransformerLanguageModel":
+        model = TransformerLanguageModel(
+            vocabulary_size=config["vocabulary_size"],
+            embedding_size=config["embedding_size"],
+            heads=config["heads"],
+            layers=config["layers"],
+            context_length=config["context_length"],
+            hidden_size=config["hidden_size"],
+        )
+
+    elif architecture == "SafetyOSZeroCausalTransformer":
+        model = CausalLanguageModel(
+            vocabulary_size=config["vocabulary_size"],
+            dimension=config["dimension"],
+            num_heads=config["num_heads"],
+            num_layers=config["num_layers"],
+            context_length=config["context_length"],
+            mlp_dimension=config["mlp_dimension"],
+        )
+
+    else:
+        raise ValueError(
+            f"Unsupported model architecture: {architecture}"
+        )
 
     saved_parameters = artifact["parameters"]
     model_parameters = list(model.parameters())
@@ -131,8 +166,8 @@ def load_model(path):
         )
 
     for saved, parameter in zip(
-        saved_parameters,
-        model_parameters,
+            saved_parameters,
+            model_parameters,
     ):
         shape = tuple(saved["shape"])
 
@@ -173,8 +208,8 @@ def load_checkpoint(model, path):
         )
 
     for source, target in zip(
-        source_parameters,
-        target_parameters,
+            source_parameters,
+            target_parameters,
     ):
         if source.tensor.shape != target.tensor.shape:
             raise ValueError(
